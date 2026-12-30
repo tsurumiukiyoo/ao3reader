@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ao3reader
 // @namespace    https://archiveofourown.org/
-// @version      3.0.0
+// @version      3.0.1
 // @description  可拖动玻璃悬浮按钮：过滤折叠与隐藏、列表内嵌搜索排序、阅读队列与追更检查、独立排序搜索、下载与正文排版
 // @author       tsurumiukiyo
 // @match        https://archiveofourown.org/*
@@ -18,7 +18,7 @@
   'use strict';
   if (window.__AO3CR_USERSCRIPT_LOADED__ || document.getElementById("ao3cr-dock")) return;
   window.__AO3CR_USERSCRIPT_LOADED__ = true;
-  const USERSCRIPT_CSS = "/* ao3reader - 中性透明玻璃界面 */\n:root {\n  --ao3reader-glass: rgba(255, 255, 255, 0.56);\n  --ao3reader-glass-strong: rgba(255, 255, 255, 0.74);\n  --ao3reader-border: rgba(255, 255, 255, 0.68);\n  --ao3reader-line: rgba(30, 30, 30, 0.10);\n  --ao3reader-text: #262626;\n  --ao3reader-muted: #6b6b6b;\n  --ao3reader-active: rgba(34, 34, 34, 0.86);\n  --ao3reader-danger: #b42318;\n  --ao3reader-blur: blur(20px) saturate(150%);\n  --ao3reader-shadow: 0 8px 28px rgba(0, 0, 0, 0.10);\n}\n\n/* 可拖动透明玻璃按钮 */\n.ao3reader-dock {\n  position: fixed;\n  left: 0;\n  top: 0;\n  z-index: 2147483001;\n  width: 38px;\n  height: 38px;\n  padding: 0;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  border: 1px solid var(--ao3reader-border);\n  border-radius: 12px;\n  background: var(--ao3reader-glass);\n  backdrop-filter: var(--ao3reader-blur);\n  -webkit-backdrop-filter: var(--ao3reader-blur);\n  box-shadow: var(--ao3reader-shadow);\n  color: var(--ao3reader-text);\n  cursor: grab;\n  touch-action: none;\n  user-select: none;\n  transition: left 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;\n}\n.ao3reader-dock:hover {\n  background: var(--ao3reader-glass-strong);\n  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);\n}\n.ao3reader-dock:active, .ao3reader-dock.is-dragging { cursor: grabbing; transform: scale(1.04); transition: none; }\n.ao3reader-dock.is-disabled { opacity: 0.55; }\n.ao3reader-dock.is-under-drawer,\n.ao3reader-dock.is-idle { opacity: 0; pointer-events: none; }\n.ao3reader-dock.is-idle[data-side=\"right\"] { transform: translateX(16px); }\n.ao3reader-dock.is-idle[data-side=\"left\"] { transform: translateX(-16px); }\n.ao3reader-dock-badge {\n  position: absolute;\n  top: -5px;\n  right: -5px;\n  min-width: 17px;\n  height: 17px;\n  padding: 0 4px;\n  border-radius: 999px;\n  background: var(--ao3reader-active);\n  border: 1px solid rgba(255, 255, 255, 0.8);\n  color: #fff;\n  font: 700 10px/15px -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", sans-serif;\n  text-align: center;\n}\n\n/* 抽屉 */\n.ao3reader-drawer {\n  position: fixed;\n  top: 14px;\n  right: 14px;\n  bottom: 14px;\n  width: 448px;\n  max-width: calc(100vw - 28px);\n  z-index: 2147483002;\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  font: 13px/1.5 -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif;\n  color: var(--ao3reader-text);\n  transform: translateX(calc(100% + 40px));\n  opacity: 0;\n  pointer-events: none;\n  transition: transform 0.24s ease, opacity 0.2s ease;\n}\n.ao3reader-drawer.is-open { transform: translateX(0); opacity: 1; pointer-events: auto; }\n\n/* 同心圆角玻璃卡片 */\n.ao3reader-card {\n  background: var(--ao3reader-glass);\n  backdrop-filter: var(--ao3reader-blur);\n  -webkit-backdrop-filter: var(--ao3reader-blur);\n  border: 1px solid var(--ao3reader-border);\n  border-radius: 14px;\n  box-shadow: var(--ao3reader-shadow);\n  padding: 12px;\n}\n.ao3reader-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 8px 10px 8px 14px;\n  flex: none;\n}\n.ao3reader-brand {\n  font: 700 15px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: -0.02em;\n  color: var(--ao3reader-text);\n}\n.ao3reader-head-actions { display: flex; gap: 4px; }\n\n.ao3reader-icon-btn {\n  width: 28px;\n  height: 28px;\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  padding: 0;\n  background: rgba(255, 255, 255, 0.55);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 8px;\n  color: var(--ao3reader-muted);\n  font: 500 17px/1 inherit;\n  cursor: pointer;\n}\n.ao3reader-icon-btn.sm { width: 24px; height: 24px; border-radius: 6px; font-size: 14px; }\n.ao3reader-icon-btn:hover { background: rgba(255, 255, 255, 0.9); color: var(--ao3reader-text); }\n.ao3reader-icon-btn.is-active { background: var(--ao3reader-active); border-color: var(--ao3reader-active); color: #fff; }\n\n.ao3reader-tabs {\n  display: grid;\n  grid-template-columns: repeat(6, 1fr);\n  gap: 3px;\n  padding: 5px;\n  flex: none;\n}\n.ao3reader-tab {\n  background: transparent;\n  border: 1px solid transparent;\n  border-radius: 9px;\n  padding: 7px 2px;\n  color: var(--ao3reader-muted);\n  font: 600 12px/1.2 inherit;\n  cursor: pointer;\n}\n.ao3reader-tab:hover { background: rgba(255, 255, 255, 0.6); color: var(--ao3reader-text); }\n.ao3reader-tab.is-active { background: var(--ao3reader-active); color: #fff; }\n\n.ao3reader-body { flex: 1; overflow-y: auto; padding: 2px 4px 12px 2px; }\n.ao3reader-body::-webkit-scrollbar { width: 6px; }\n.ao3reader-body::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.14); border-radius: 999px; }\n.ao3reader-pane { display: none; flex-direction: column; gap: 8px; }\n.ao3reader-pane.is-active { display: flex; }\n.ao3reader-card h3, .ao3reader-lane-head h4 {\n  margin: 0;\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--ao3reader-text);\n  letter-spacing: 0;\n}\n.ao3reader-card-title {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  margin-bottom: 8px;\n  min-height: 28px;\n}\n.ao3reader-card > h3 { margin-bottom: 8px; }\n.ao3reader-info { display: inline-flex; color: var(--ao3reader-muted); cursor: help; }\n.ao3reader-status { font-size: 11px; color: var(--ao3reader-muted); margin-top: 6px; min-height: 14px; }\n.ao3reader-count {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 20px;\n  height: 18px;\n  padding: 0 6px;\n  border-radius: 999px;\n  background: rgba(0, 0, 0, 0.07);\n  color: var(--ao3reader-muted);\n  font: 600 11px/1 inherit;\n}\n.ao3reader-text-btn {\n  background: none;\n  border: none;\n  padding: 2px 4px;\n  color: var(--ao3reader-muted);\n  font: 500 12px inherit;\n  cursor: pointer;\n}\n.ao3reader-text-btn:hover { color: var(--ao3reader-text); }\n.ao3reader-text-btn.danger:hover { color: var(--ao3reader-danger); }\n\n/* 表单 */\n.ao3reader-form { display: flex; flex-direction: column; gap: 8px; }\n.ao3reader-row { display: flex; gap: 6px; align-items: flex-end; }\n.ao3reader-grow { flex: 1; min-width: 0; }\n.ao3reader-field, .ao3reader-form label {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  font-size: 11px;\n  font-weight: 500;\n  color: var(--ao3reader-muted);\n  flex: 1;\n  min-width: 0;\n}\n.ao3reader-inline {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  font-size: 12px;\n  color: var(--ao3reader-muted);\n  cursor: pointer;\n  white-space: nowrap;\n}\n.ao3reader-field input, .ao3reader-form input, .ao3reader-row select,\n.ao3reader-row input, .ao3reader-full-input, .ao3reader-cond-body input,\n.ao3reader-cond-body select, .ao3reader-card > textarea {\n  width: 100%;\n  min-width: 0;\n  box-sizing: border-box;\n  background: rgba(255, 255, 255, 0.66);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 8px;\n  padding: 6px 8px;\n  font: inherit;\n  font-size: 12px;\n  color: var(--ao3reader-text);\n}\n.ao3reader-field input:focus, .ao3reader-form input:focus, .ao3reader-row select:focus,\n.ao3reader-row input:focus, .ao3reader-full-input:focus, .ao3reader-card > textarea:focus {\n  outline: 2px solid rgba(0, 0, 0, 0.18);\n  outline-offset: 0;\n}\n.ao3reader-card > textarea { resize: vertical; font-family: ui-monospace, Menlo, monospace; font-size: 11px; }\n.ao3reader-inline input[type=\"checkbox\"], .ao3reader-toggles input[type=\"checkbox\"],\n.ao3reader-rule input[type=\"checkbox\"], .ao3reader-cond-head input { width: auto; flex: none; }\n\n.ao3reader-btn-row { display: flex; gap: 6px; flex-wrap: wrap; }\n.ao3reader-btn {\n  flex: 1;\n  min-width: 0;\n  background: rgba(255, 255, 255, 0.66);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 8px;\n  padding: 7px 9px;\n  color: var(--ao3reader-text);\n  font: 600 12px/1.2 inherit;\n  cursor: pointer;\n  white-space: nowrap;\n}\n.ao3reader-btn:hover { background: rgba(255, 255, 255, 0.92); }\n.ao3reader-btn.primary { background: var(--ao3reader-active); border-color: var(--ao3reader-active); color: #fff; }\n.ao3reader-btn.primary:hover { background: #111; }\n.ao3reader-btn.is-active { background: var(--ao3reader-active); border-color: var(--ao3reader-active); color: #fff; }\n.ao3reader-btn.danger { color: var(--ao3reader-danger); }\n.ao3reader-btn.sm { flex: 0 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 6px 9px; font-size: 11px; }\n\n.ao3reader-seg {\n  display: flex;\n  gap: 3px;\n  padding: 3px;\n  background: rgba(0, 0, 0, 0.05);\n  border-radius: 9px;\n}\n.ao3reader-seg-btn {\n  flex: 1;\n  background: transparent;\n  border: none;\n  border-radius: 6px;\n  padding: 5px 8px;\n  color: var(--ao3reader-muted);\n  font: 600 12px/1.2 inherit;\n  cursor: pointer;\n  white-space: nowrap;\n}\n.ao3reader-seg-btn:hover { color: var(--ao3reader-text); }\n.ao3reader-seg-btn.is-active { background: var(--ao3reader-active); color: #fff; }\n\n/* 规则列表 */\n.ao3reader-list { display: flex; flex-direction: column; gap: 4px; margin-top: 7px; max-height: 240px; overflow-y: auto; }\n.ao3reader-rule {\n  display: flex;\n  align-items: center;\n  gap: 5px;\n  background: rgba(255, 255, 255, 0.5);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 8px;\n  padding: 5px 6px;\n}\n.ao3reader-pill {\n  flex: none;\n  background: rgba(0, 0, 0, 0.06);\n  border-radius: 6px;\n  padding: 2px 6px;\n  font-size: 10px;\n  font-weight: 500;\n  color: var(--ao3reader-muted);\n  white-space: nowrap;\n}\n.ao3reader-rule-val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }\n\n/* 队列看板 */\n.ao3reader-kanban {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 6px;\n  align-items: start;\n}\n.ao3reader-lane {\n  background: var(--ao3reader-glass);\n  backdrop-filter: var(--ao3reader-blur);\n  -webkit-backdrop-filter: var(--ao3reader-blur);\n  border: 1px solid var(--ao3reader-border);\n  border-radius: 14px;\n  box-shadow: var(--ao3reader-shadow);\n  padding: 8px;\n  min-height: 180px;\n}\n.ao3reader-lane-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 4px;\n  margin-bottom: 7px;\n  padding: 0 2px;\n}\n.ao3reader-lane-head h4 { font-size: 12px; }\n.ao3reader-lane-list { display: flex; flex-direction: column; gap: 6px; max-height: 52vh; overflow-y: auto; }\n.ao3reader-qcard {\n  position: relative;\n  background: rgba(255, 255, 255, 0.68);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 9px;\n  padding: 7px;\n}\n.ao3reader-qcard-title {\n  font-size: 11px;\n  font-weight: 600;\n  line-height: 1.35;\n  display: -webkit-box;\n  -webkit-line-clamp: 2;\n  -webkit-box-orient: vertical;\n  overflow: hidden;\n  word-break: break-word;\n}\n.ao3reader-qcard-meta { margin-top: 3px; font-size: 10px; color: var(--ao3reader-muted); }\n.ao3reader-qbadge {\n  display: inline-block;\n  margin-top: 4px;\n  background: var(--ao3reader-active);\n  color: #fff;\n  border-radius: 6px;\n  padding: 1px 5px;\n  font-size: 10px;\n}\n.ao3reader-qcard-actions { display: flex; gap: 3px; margin-top: 6px; flex-wrap: wrap; }\n\n/* 搜索 */\n.ao3reader-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }\n.ao3reader-chip {\n  background: rgba(0, 0, 0, 0.06);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 999px;\n  padding: 3px 9px;\n  color: var(--ao3reader-text);\n  font-size: 11px;\n  cursor: pointer;\n  max-width: 100%;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n.ao3reader-chip:hover { background: var(--ao3reader-active); border-color: var(--ao3reader-active); color: #fff; }\n.ao3reader-sort-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }\n.ao3reader-sort-btn {\n  background: rgba(255, 255, 255, 0.62);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 8px;\n  padding: 6px 3px;\n  font-size: 11px;\n  color: var(--ao3reader-text);\n  cursor: pointer;\n}\n.ao3reader-sort-btn.is-active { background: var(--ao3reader-active); border-color: var(--ao3reader-active); color: #fff; font-weight: 600; }\n.ao3reader-dir { width: 88px; margin-top: 8px; }\n.ao3reader-conds { display: flex; flex-direction: column; gap: 4px; }\n.ao3reader-cond { border: 1px solid var(--ao3reader-line); border-radius: 8px; padding: 5px 8px; background: rgba(255, 255, 255, 0.42); }\n.ao3reader-cond.is-on { border-color: rgba(0, 0, 0, 0.32); background: rgba(255, 255, 255, 0.84); }\n.ao3reader-cond-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }\n.ao3reader-cond-body { display: none; gap: 5px; align-items: center; margin-top: 6px; }\n.ao3reader-cond.is-on .ao3reader-cond-body { display: flex; }\n.ao3reader-cond-body input[type=\"number\"], .ao3reader-cond-body input[type=\"date\"] { width: 46%; }\n.ao3reader-cond-body span { color: var(--ao3reader-muted); }\n.ao3reader-cond-body label { font-size: 11px; font-weight: 400; }\n\n/* 排版 */\n.ao3reader-slider { margin-bottom: 10px; }\n.ao3reader-slider label { display: flex; justify-content: space-between; font-size: 12px; color: var(--ao3reader-muted); margin-bottom: 3px; }\n.ao3reader-slider b { color: var(--ao3reader-text); font-weight: 600; }\n.ao3reader-slider input[type=\"range\"] { width: 100%; accent-color: #3a3a3a; }\n.ao3reader-theme-row { margin: 8px 0; }\n\n.ao3reader-toggles { display: flex; flex-direction: column; gap: 8px; }\n.ao3reader-toggles label { display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; }\n.ao3reader-toggles input { width: 16px; height: 16px; accent-color: #3a3a3a; }\n\n/* 提示 */\n.ao3reader-toast {\n  position: fixed;\n  left: 50%;\n  bottom: 22px;\n  transform: translateX(-50%) translateY(12px);\n  z-index: 2147483003;\n  display: none;\n  background: rgba(32, 32, 32, 0.88);\n  backdrop-filter: blur(12px);\n  color: #fff;\n  border-radius: 10px;\n  padding: 7px 14px;\n  font-size: 12px;\n  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);\n}\n.ao3reader-toast.is-show { display: block; }\n\n/* 列表页内嵌搜索排序条 */\n.ao3reader-inline-bar {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  margin: 0 0 12px;\n  padding: 8px;\n  background: var(--ao3reader-glass);\n  backdrop-filter: var(--ao3reader-blur);\n  -webkit-backdrop-filter: var(--ao3reader-blur);\n  border: 1px solid var(--ao3reader-border);\n  border-radius: 14px;\n  box-shadow: var(--ao3reader-shadow);\n  font: 13px/1.4 -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", sans-serif;\n  color: var(--ao3reader-text);\n}\n.ao3reader-inline-search {\n  flex: 1 1 240px;\n  max-width: 420px;\n  min-width: 120px;\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  padding: 0 9px;\n  background: rgba(255, 255, 255, 0.66);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 9px;\n  color: var(--ao3reader-muted);\n}\n.ao3reader-inline-search input {\n  flex: 1;\n  min-width: 0;\n  border: none;\n  outline: none;\n  background: transparent;\n  padding: 6px 0;\n  font: inherit;\n  font-size: 12px;\n  color: var(--ao3reader-text);\n}\n.ao3reader-inline-bar > select {\n  background: rgba(255, 255, 255, 0.66);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 9px;\n  padding: 6px 8px;\n  font: inherit;\n  font-size: 12px;\n  color: var(--ao3reader-text);\n}\n.ao3reader-inline-all {\n  background: rgba(255, 255, 255, 0.66);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 9px;\n  padding: 6px 10px;\n  font: 600 12px inherit;\n  color: var(--ao3reader-text);\n  cursor: pointer;\n  white-space: nowrap;\n}\n.ao3reader-inline-all:hover { background: rgba(255, 255, 255, 0.94); }\n\n/* 折叠与仍然显示 */\nli.work.blurb.ao3cr-collapsed,\nli.bookmark.blurb.ao3cr-collapsed { position: relative; }\nli.work.blurb.ao3cr-collapsed > *:not(.ao3cr-collapsed-bar),\nli.bookmark.blurb.ao3cr-collapsed > *:not(.ao3cr-collapsed-bar) { display: none !important; }\n.ao3cr-collapsed-bar {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 7px 10px;\n  background: var(--ao3reader-glass);\n  backdrop-filter: var(--ao3reader-blur);\n  -webkit-backdrop-filter: var(--ao3reader-blur);\n  border: 1px solid var(--ao3reader-border);\n  border-radius: 12px;\n  font: 12px/1.4 -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", sans-serif;\n  color: var(--ao3reader-text);\n}\n.ao3cr-collapsed-label {\n  flex: none;\n  background: rgba(0, 0, 0, 0.08);\n  border-radius: 6px;\n  padding: 2px 6px;\n  font-size: 10px;\n  color: var(--ao3reader-muted);\n  max-width: 140px;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n.ao3cr-collapsed-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ao3reader-muted); }\n.ao3cr-reveal-one {\n  flex: none;\n  background: rgba(255, 255, 255, 0.72);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 8px;\n  padding: 4px 9px;\n  font: 600 11px/1.3 inherit;\n  color: var(--ao3reader-text);\n  cursor: pointer;\n}\n.ao3cr-reveal-one:hover { background: var(--ao3reader-active); border-color: var(--ao3reader-active); color: #fff; }\nli.work.blurb.ao3cr-revealed,\nli.bookmark.blurb.ao3cr-revealed {\n  position: relative;\n  opacity: 0.5;\n  outline: 1px dashed rgba(0, 0, 0, 0.28);\n  outline-offset: 3px;\n}\nli.work.blurb.ao3cr-revealed > .ao3cr-reveal-one,\nli.bookmark.blurb.ao3cr-revealed > .ao3cr-reveal-one {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  z-index: 4;\n}\n\n@media (max-width: 520px) {\n  .ao3reader-drawer { top: 8px; right: 8px; bottom: 8px; left: 8px; width: auto; max-width: none; }\n  .ao3reader-tabs { gap: 2px; padding: 4px; }\n  .ao3reader-tab { padding: 7px 0; font-size: 11px; }\n  .ao3reader-lane { padding: 6px; }\n  .ao3reader-lane-head h4 { font-size: 11px; }\n  .ao3reader-qcard { padding: 6px; }\n  .ao3reader-qcard-actions { gap: 2px; }\n}\n";
+  const USERSCRIPT_CSS = "/* ao3reader - 中性透明玻璃界面 */\n:root {\n  --ao3reader-glass: rgba(255, 255, 255, 0.56);\n  --ao3reader-glass-strong: rgba(255, 255, 255, 0.74);\n  --ao3reader-border: rgba(255, 255, 255, 0.68);\n  --ao3reader-line: rgba(30, 30, 30, 0.10);\n  --ao3reader-text: #262626;\n  --ao3reader-muted: #6b6b6b;\n  --ao3reader-active: rgba(34, 34, 34, 0.86);\n  --ao3reader-danger: #b42318;\n  --ao3reader-blur: blur(20px) saturate(150%);\n  --ao3reader-shadow: 0 8px 28px rgba(0, 0, 0, 0.10);\n}\n\n/* 可拖动透明玻璃按钮 */\n.ao3reader-dock {\n  position: fixed;\n  left: 0;\n  top: 0;\n  z-index: 2147483001;\n  width: 38px;\n  height: 38px;\n  padding: 0;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  border: 1px solid var(--ao3reader-border);\n  border-radius: 12px;\n  background: var(--ao3reader-glass);\n  backdrop-filter: var(--ao3reader-blur);\n  -webkit-backdrop-filter: var(--ao3reader-blur);\n  box-shadow: var(--ao3reader-shadow);\n  color: var(--ao3reader-text);\n  cursor: grab;\n  touch-action: none;\n  user-select: none;\n  transition: left 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;\n}\n.ao3reader-dock:hover {\n  background: var(--ao3reader-glass-strong);\n  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);\n}\n.ao3reader-dock:active, .ao3reader-dock.is-dragging { cursor: grabbing; transform: scale(1.04); transition: none; }\n.ao3reader-dock.is-disabled { opacity: 0.55; }\n.ao3reader-dock.is-under-drawer { opacity: 0; pointer-events: none; }\n.ao3reader-dock.is-idle { opacity: 0.24; }\n.ao3reader-dock.is-idle:hover,\n.ao3reader-dock.is-idle:focus-visible { opacity: 1; }\n.ao3reader-dock-badge {\n  position: absolute;\n  top: -5px;\n  right: -5px;\n  min-width: 17px;\n  height: 17px;\n  padding: 0 4px;\n  border-radius: 999px;\n  background: var(--ao3reader-active);\n  border: 1px solid rgba(255, 255, 255, 0.8);\n  color: #fff;\n  font: 700 10px/15px -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", sans-serif;\n  text-align: center;\n}\n\n/* 抽屉 */\n.ao3reader-drawer {\n  position: fixed;\n  top: 14px;\n  right: 14px;\n  bottom: 14px;\n  width: 448px;\n  max-width: calc(100vw - 28px);\n  z-index: 2147483002;\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  font: 13px/1.5 -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif;\n  color: var(--ao3reader-text);\n  transform: translateX(calc(100% + 40px));\n  opacity: 0;\n  pointer-events: none;\n  transition: transform 0.24s ease, opacity 0.2s ease;\n}\n.ao3reader-drawer.is-open { transform: translateX(0); opacity: 1; pointer-events: auto; }\n\n/* 同心圆角玻璃卡片 */\n.ao3reader-card {\n  background: var(--ao3reader-glass);\n  backdrop-filter: var(--ao3reader-blur);\n  -webkit-backdrop-filter: var(--ao3reader-blur);\n  border: 1px solid var(--ao3reader-border);\n  border-radius: 14px;\n  box-shadow: var(--ao3reader-shadow);\n  padding: 12px;\n}\n.ao3reader-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 8px 10px 8px 14px;\n  flex: none;\n}\n.ao3reader-brand {\n  font: 700 15px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: -0.02em;\n  color: var(--ao3reader-text);\n}\n.ao3reader-head-actions { display: flex; gap: 4px; }\n\n.ao3reader-icon-btn {\n  width: 28px;\n  height: 28px;\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  padding: 0;\n  background: rgba(255, 255, 255, 0.55);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 8px;\n  color: var(--ao3reader-muted);\n  font: 500 17px/1 inherit;\n  cursor: pointer;\n}\n.ao3reader-icon-btn.sm { width: 24px; height: 24px; border-radius: 6px; font-size: 14px; }\n.ao3reader-icon-btn:hover { background: rgba(255, 255, 255, 0.9); color: var(--ao3reader-text); }\n.ao3reader-icon-btn.is-active { background: var(--ao3reader-active); border-color: var(--ao3reader-active); color: #fff; }\n\n.ao3reader-tabs {\n  display: grid;\n  grid-template-columns: repeat(6, 1fr);\n  gap: 3px;\n  padding: 5px;\n  flex: none;\n}\n.ao3reader-tab {\n  background: transparent;\n  border: 1px solid transparent;\n  border-radius: 9px;\n  padding: 7px 2px;\n  color: var(--ao3reader-muted);\n  font: 600 12px/1.2 inherit;\n  cursor: pointer;\n}\n.ao3reader-tab:hover { background: rgba(255, 255, 255, 0.6); color: var(--ao3reader-text); }\n.ao3reader-tab.is-active { background: var(--ao3reader-active); color: #fff; }\n\n.ao3reader-body { flex: 1; overflow-y: auto; padding: 2px 4px 12px 2px; }\n.ao3reader-body::-webkit-scrollbar { width: 6px; }\n.ao3reader-body::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.14); border-radius: 999px; }\n.ao3reader-pane { display: none; flex-direction: column; gap: 8px; }\n.ao3reader-pane.is-active { display: flex; }\n.ao3reader-card h3, .ao3reader-lane-head h4 {\n  margin: 0;\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--ao3reader-text);\n  letter-spacing: 0;\n}\n.ao3reader-card-title {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  margin-bottom: 8px;\n  min-height: 28px;\n}\n.ao3reader-card > h3 { margin-bottom: 8px; }\n.ao3reader-info { display: inline-flex; color: var(--ao3reader-muted); cursor: help; }\n.ao3reader-status { font-size: 11px; color: var(--ao3reader-muted); margin-top: 6px; min-height: 14px; }\n.ao3reader-count {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 20px;\n  height: 18px;\n  padding: 0 6px;\n  border-radius: 999px;\n  background: rgba(0, 0, 0, 0.07);\n  color: var(--ao3reader-muted);\n  font: 600 11px/1 inherit;\n}\n.ao3reader-text-btn {\n  background: none;\n  border: none;\n  padding: 2px 4px;\n  color: var(--ao3reader-muted);\n  font: 500 12px inherit;\n  cursor: pointer;\n}\n.ao3reader-text-btn:hover { color: var(--ao3reader-text); }\n.ao3reader-text-btn.danger:hover { color: var(--ao3reader-danger); }\n\n/* 表单 */\n.ao3reader-form { display: flex; flex-direction: column; gap: 8px; }\n.ao3reader-row { display: flex; gap: 6px; align-items: flex-end; }\n.ao3reader-grow { flex: 1; min-width: 0; }\n.ao3reader-field, .ao3reader-form label {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  font-size: 11px;\n  font-weight: 500;\n  color: var(--ao3reader-muted);\n  flex: 1;\n  min-width: 0;\n}\n.ao3reader-inline {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  font-size: 12px;\n  color: var(--ao3reader-muted);\n  cursor: pointer;\n  white-space: nowrap;\n}\n.ao3reader-field input, .ao3reader-form input, .ao3reader-row select,\n.ao3reader-row input, .ao3reader-full-input, .ao3reader-cond-body input,\n.ao3reader-cond-body select, .ao3reader-card > textarea {\n  width: 100%;\n  min-width: 0;\n  box-sizing: border-box;\n  background: rgba(255, 255, 255, 0.66);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 8px;\n  padding: 6px 8px;\n  font: inherit;\n  font-size: 12px;\n  color: var(--ao3reader-text);\n}\n.ao3reader-field input:focus, .ao3reader-form input:focus, .ao3reader-row select:focus,\n.ao3reader-row input:focus, .ao3reader-full-input:focus, .ao3reader-card > textarea:focus {\n  outline: 2px solid rgba(0, 0, 0, 0.18);\n  outline-offset: 0;\n}\n.ao3reader-card > textarea { resize: vertical; font-family: ui-monospace, Menlo, monospace; font-size: 11px; }\n.ao3reader-inline input[type=\"checkbox\"], .ao3reader-toggles input[type=\"checkbox\"],\n.ao3reader-rule input[type=\"checkbox\"], .ao3reader-cond-head input { width: auto; flex: none; }\n\n.ao3reader-btn-row { display: flex; gap: 6px; flex-wrap: wrap; }\n.ao3reader-btn {\n  flex: 1;\n  min-width: 0;\n  background: rgba(255, 255, 255, 0.66);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 8px;\n  padding: 7px 9px;\n  color: var(--ao3reader-text);\n  font: 600 12px/1.2 inherit;\n  cursor: pointer;\n  white-space: nowrap;\n}\n.ao3reader-btn:hover { background: rgba(255, 255, 255, 0.92); }\n.ao3reader-btn.primary { background: var(--ao3reader-active); border-color: var(--ao3reader-active); color: #fff; }\n.ao3reader-btn.primary:hover { background: #111; }\n.ao3reader-btn.is-active { background: var(--ao3reader-active); border-color: var(--ao3reader-active); color: #fff; }\n.ao3reader-btn.danger { color: var(--ao3reader-danger); }\n.ao3reader-btn.sm { flex: 0 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 6px 9px; font-size: 11px; }\n\n.ao3reader-seg {\n  display: flex;\n  gap: 3px;\n  padding: 3px;\n  background: rgba(0, 0, 0, 0.05);\n  border-radius: 9px;\n}\n.ao3reader-seg-btn {\n  flex: 1;\n  background: transparent;\n  border: none;\n  border-radius: 6px;\n  padding: 5px 8px;\n  color: var(--ao3reader-muted);\n  font: 600 12px/1.2 inherit;\n  cursor: pointer;\n  white-space: nowrap;\n}\n.ao3reader-seg-btn:hover { color: var(--ao3reader-text); }\n.ao3reader-seg-btn.is-active { background: var(--ao3reader-active); color: #fff; }\n\n/* 规则列表 */\n.ao3reader-list { display: flex; flex-direction: column; gap: 4px; margin-top: 7px; max-height: 240px; overflow-y: auto; }\n.ao3reader-rule {\n  display: flex;\n  align-items: center;\n  gap: 5px;\n  background: rgba(255, 255, 255, 0.5);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 8px;\n  padding: 5px 6px;\n}\n.ao3reader-pill {\n  flex: none;\n  background: rgba(0, 0, 0, 0.06);\n  border-radius: 6px;\n  padding: 2px 6px;\n  font-size: 10px;\n  font-weight: 500;\n  color: var(--ao3reader-muted);\n  white-space: nowrap;\n}\n.ao3reader-rule-val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }\n\n/* 队列看板 */\n.ao3reader-kanban {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 6px;\n  align-items: start;\n}\n.ao3reader-lane {\n  background: var(--ao3reader-glass);\n  backdrop-filter: var(--ao3reader-blur);\n  -webkit-backdrop-filter: var(--ao3reader-blur);\n  border: 1px solid var(--ao3reader-border);\n  border-radius: 14px;\n  box-shadow: var(--ao3reader-shadow);\n  padding: 8px;\n  min-height: 180px;\n}\n.ao3reader-lane-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 4px;\n  margin-bottom: 7px;\n  padding: 0 2px;\n}\n.ao3reader-lane-head h4 { font-size: 12px; }\n.ao3reader-lane-list { display: flex; flex-direction: column; gap: 6px; max-height: 52vh; overflow-y: auto; }\n.ao3reader-qcard {\n  position: relative;\n  background: rgba(255, 255, 255, 0.68);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 9px;\n  padding: 7px;\n}\n.ao3reader-qcard-title {\n  font-size: 11px;\n  font-weight: 600;\n  line-height: 1.35;\n  display: -webkit-box;\n  -webkit-line-clamp: 2;\n  -webkit-box-orient: vertical;\n  overflow: hidden;\n  word-break: break-word;\n}\n.ao3reader-qcard-meta { margin-top: 3px; font-size: 10px; color: var(--ao3reader-muted); }\n.ao3reader-qbadge {\n  display: inline-block;\n  margin-top: 4px;\n  background: var(--ao3reader-active);\n  color: #fff;\n  border-radius: 6px;\n  padding: 1px 5px;\n  font-size: 10px;\n}\n.ao3reader-qcard-actions { display: flex; gap: 3px; margin-top: 6px; flex-wrap: wrap; }\n\n/* 搜索 */\n.ao3reader-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }\n.ao3reader-chip {\n  background: rgba(0, 0, 0, 0.06);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 999px;\n  padding: 3px 9px;\n  color: var(--ao3reader-text);\n  font-size: 11px;\n  cursor: pointer;\n  max-width: 100%;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n.ao3reader-chip:hover { background: var(--ao3reader-active); border-color: var(--ao3reader-active); color: #fff; }\n.ao3reader-sort-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }\n.ao3reader-sort-btn {\n  background: rgba(255, 255, 255, 0.62);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 8px;\n  padding: 6px 3px;\n  font-size: 11px;\n  color: var(--ao3reader-text);\n  cursor: pointer;\n}\n.ao3reader-sort-btn.is-active { background: var(--ao3reader-active); border-color: var(--ao3reader-active); color: #fff; font-weight: 600; }\n.ao3reader-dir { width: 88px; margin-top: 8px; }\n.ao3reader-conds { display: flex; flex-direction: column; gap: 4px; }\n.ao3reader-cond { border: 1px solid var(--ao3reader-line); border-radius: 8px; padding: 5px 8px; background: rgba(255, 255, 255, 0.42); }\n.ao3reader-cond.is-on { border-color: rgba(0, 0, 0, 0.32); background: rgba(255, 255, 255, 0.84); }\n.ao3reader-cond-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }\n.ao3reader-cond-body { display: none; gap: 5px; align-items: center; margin-top: 6px; }\n.ao3reader-cond.is-on .ao3reader-cond-body { display: flex; }\n.ao3reader-cond-body input[type=\"number\"], .ao3reader-cond-body input[type=\"date\"] { width: 46%; }\n.ao3reader-cond-body span { color: var(--ao3reader-muted); }\n.ao3reader-cond-body label { font-size: 11px; font-weight: 400; }\n\n/* 排版 */\n.ao3reader-slider { margin-bottom: 10px; }\n.ao3reader-slider label { display: flex; justify-content: space-between; font-size: 12px; color: var(--ao3reader-muted); margin-bottom: 3px; }\n.ao3reader-slider b { color: var(--ao3reader-text); font-weight: 600; }\n.ao3reader-slider input[type=\"range\"] { width: 100%; accent-color: #3a3a3a; }\n.ao3reader-theme-row { margin: 8px 0; }\n\n.ao3reader-toggles { display: flex; flex-direction: column; gap: 8px; }\n.ao3reader-toggles label { display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; }\n.ao3reader-toggles input { width: 16px; height: 16px; accent-color: #3a3a3a; }\n\n/* 提示 */\n.ao3reader-toast {\n  position: fixed;\n  left: 50%;\n  bottom: 22px;\n  transform: translateX(-50%) translateY(12px);\n  z-index: 2147483003;\n  display: none;\n  background: rgba(32, 32, 32, 0.88);\n  backdrop-filter: blur(12px);\n  color: #fff;\n  border-radius: 10px;\n  padding: 7px 14px;\n  font-size: 12px;\n  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);\n}\n.ao3reader-toast.is-show { display: block; }\n\n/* 列表页内嵌搜索排序条 */\n.ao3reader-inline-bar {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n  box-sizing: border-box;\n  max-width: 100%;\n  margin: 0 0 12px;\n  padding: 8px;\n  background: var(--ao3reader-glass);\n  backdrop-filter: var(--ao3reader-blur);\n  -webkit-backdrop-filter: var(--ao3reader-blur);\n  border: 1px solid var(--ao3reader-border);\n  border-radius: 14px;\n  box-shadow: var(--ao3reader-shadow);\n  font: 13px/1.4 -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", sans-serif;\n  color: var(--ao3reader-text);\n}\n.ao3reader-inline-search {\n  flex: 1 1 200px;\n  max-width: 420px;\n  min-width: 0;\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  padding: 0 9px;\n  background: rgba(255, 255, 255, 0.66);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 9px;\n  color: var(--ao3reader-muted);\n}\n.ao3reader-inline-search svg { flex: none; }\n.ao3reader-inline-search input {\n  flex: 1;\n  min-width: 0;\n  width: 100%;\n  border: none;\n  outline: none;\n  background: transparent;\n  padding: 6px 0;\n  font: inherit;\n  font-size: 12px;\n  color: var(--ao3reader-text);\n}\n.ao3reader-inline-bar > select {\n  flex: 0 1 auto;\n  min-width: 0;\n  max-width: 100%;\n  background: rgba(255, 255, 255, 0.66);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 9px;\n  padding: 6px 8px;\n  font: inherit;\n  font-size: 12px;\n  color: var(--ao3reader-text);\n}\n.ao3reader-inline-all {\n  flex: none;\n  background: rgba(255, 255, 255, 0.66);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 9px;\n  padding: 6px 10px;\n  font: 600 12px inherit;\n  color: var(--ao3reader-text);\n  cursor: pointer;\n  white-space: nowrap;\n}\n.ao3reader-inline-all:hover { background: rgba(255, 255, 255, 0.94); }\n\n/* 折叠与仍然显示 */\nli.work.blurb.ao3cr-collapsed,\nli.bookmark.blurb.ao3cr-collapsed { position: relative; }\nli.work.blurb.ao3cr-collapsed > *:not(.ao3cr-collapsed-bar),\nli.bookmark.blurb.ao3cr-collapsed > *:not(.ao3cr-collapsed-bar) { display: none !important; }\n.ao3cr-collapsed-bar {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 7px 10px;\n  background: var(--ao3reader-glass);\n  backdrop-filter: var(--ao3reader-blur);\n  -webkit-backdrop-filter: var(--ao3reader-blur);\n  border: 1px solid var(--ao3reader-border);\n  border-radius: 12px;\n  font: 12px/1.4 -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", sans-serif;\n  color: var(--ao3reader-text);\n}\n.ao3cr-collapsed-label {\n  flex: none;\n  background: rgba(0, 0, 0, 0.08);\n  border-radius: 6px;\n  padding: 2px 6px;\n  font-size: 10px;\n  color: var(--ao3reader-muted);\n  max-width: 140px;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n.ao3cr-collapsed-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ao3reader-muted); }\n.ao3cr-reveal-one {\n  flex: none;\n  background: rgba(255, 255, 255, 0.72);\n  border: 1px solid var(--ao3reader-line);\n  border-radius: 8px;\n  padding: 4px 9px;\n  font: 600 11px/1.3 inherit;\n  color: var(--ao3reader-text);\n  cursor: pointer;\n}\n.ao3cr-reveal-one:hover { background: var(--ao3reader-active); border-color: var(--ao3reader-active); color: #fff; }\nli.work.blurb.ao3cr-revealed,\nli.bookmark.blurb.ao3cr-revealed {\n  position: relative;\n  opacity: 0.5;\n  outline: 1px dashed rgba(0, 0, 0, 0.28);\n  outline-offset: 3px;\n}\nli.work.blurb.ao3cr-revealed > .ao3cr-reveal-one,\nli.bookmark.blurb.ao3cr-revealed > .ao3cr-reveal-one {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  z-index: 4;\n}\n\n@media (max-width: 620px) {\n  .ao3reader-inline-bar { gap: 6px; padding: 7px; }\n  .ao3reader-inline-search { flex: 1 1 100%; max-width: none; }\n  .ao3reader-inline-bar > select { flex: 1 1 auto; }\n}\n\n@media (max-width: 520px) {\n  .ao3reader-drawer { top: 8px; right: 8px; bottom: 8px; left: 8px; width: auto; max-width: none; }\n  .ao3reader-tabs { gap: 2px; padding: 4px; }\n  .ao3reader-tab { padding: 7px 0; font-size: 11px; }\n  .ao3reader-lane { padding: 6px; }\n  .ao3reader-lane-head h4 { font-size: 11px; }\n  .ao3reader-qcard { padding: 6px; }\n  .ao3reader-qcard-actions { gap: 2px; }\n}\n";
 
   /* ---- common ---- */
 /* ao3reader - 共享核心：规范化、屏蔽匹配、搜索 URL 构造、存储 */
@@ -61,6 +61,8 @@
     readWorks: {},
     bookmarkedWorks: {},
     allowWorks: {},
+    titleCache: {},
+    metaFail: {},
     queue: { later: {}, reading: {}, done: {} },
     settings: Object.assign({}, DEFAULT_SETTINGS)
   };
@@ -387,6 +389,8 @@
       readWorks: s.readWorks && typeof s.readWorks === 'object' ? s.readWorks : {},
       bookmarkedWorks: s.bookmarkedWorks && typeof s.bookmarkedWorks === 'object' ? s.bookmarkedWorks : {},
       allowWorks: s.allowWorks && typeof s.allowWorks === 'object' ? s.allowWorks : {},
+      titleCache: s.titleCache && typeof s.titleCache === 'object' ? s.titleCache : {},
+      metaFail: s.metaFail && typeof s.metaFail === 'object' ? s.metaFail : {},
       queue: queue,
       settings: settings,
       reading: Object.assign({}, DEFAULT_READING, legacyReading, s.reading && typeof s.reading === 'object' ? s.reading : {})
@@ -769,9 +773,9 @@
     };
   }
 
-  async function checkUpdate(id, entry) {
+  async function checkUpdate(id, entry, signal) {
     try {
-      const res = await fetch(ORIGIN + '/works/' + id, { credentials: 'include' });
+      const res = await fetch(ORIGIN + '/works/' + id, { credentials: 'include', signal: signal });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const info = parseWorkPage(await res.text());
       const prevChapters = (entry && entry.chapters) || '';
@@ -944,11 +948,18 @@
 
     allBtn.hidden = !hasNextPage();
 
+    let loadJob = null;
     allBtn.addEventListener('click', async () => {
-      if (loading || allLoaded) return;
+      if (loading) {
+        if (loadJob) loadJob.cancelled = true;
+        return;
+      }
+      if (allLoaded) return;
       loading = true;
-      allBtn.disabled = true;
-      allBtn.textContent = '载入中';
+      const job = { cancelled: false, controller: null };
+      loadJob = job;
+      allBtn.textContent = '0/20';
+      allBtn.title = '点击停止';
       const target = document.querySelector('ol.work.index.group, ol.work-index, ol.works-index');
       const existing = new Set();
       target.querySelectorAll('li.work.blurb, li.bookmark.blurb').forEach(li => {
@@ -958,9 +969,12 @@
       try {
         const base = new URL(location.href);
         for (let page = 2; page <= 20; page++) {
+          if (job.cancelled) break;
           const u = new URL(base.href);
           u.searchParams.set('page', String(page));
-          const res = await fetch(u.href, { credentials: 'include' });
+          const controller = typeof AbortController === 'function' ? new AbortController() : null;
+          job.controller = controller;
+          const res = await fetch(u.href, { credentials: 'include', signal: controller && controller.signal });
           if (!res.ok) break;
           const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
           const nodes = Array.from(doc.querySelectorAll('li.work.blurb, li.bookmark.blurb'));
@@ -974,14 +988,18 @@
             target.appendChild(document.importNode(node, true));
             added++;
           }
+          allBtn.textContent = (page - 1) + '/20';
           if (!added || !doc.querySelector(NEXT_PAGE)) break;
           await new Promise(r => setTimeout(r, 250));
         }
       } catch (e) {}
-      allLoaded = true;
-      allBtn.hidden = true;
-      allBtn.disabled = false;
+      if (job.controller) { try { job.controller.abort(); } catch (e) {} }
+      allBtn.textContent = '全部页';
+      allBtn.title = '载入全部页的作品';
+      allLoaded = !job.cancelled;
+      allBtn.hidden = allLoaded;
       loading = false;
+      loadJob = null;
       applyOrder();
       onOrder();
     });
@@ -997,7 +1015,7 @@
         return fields.some(f => C.normalizeText(f).includes(query));
       },
       applyOrder: applyOrder,
-      refreshAllButton: function () { if (!allLoaded) allBtn.hidden = !hasNextPage(); },
+      refreshAllButton: function () { if (!allLoaded && !loading) allBtn.hidden = !hasNextPage(); },
       bar: bar
     };
   }
@@ -1446,6 +1464,7 @@
       refresh();
       drawer.classList.add('is-open');
       positionDockForDrawer(true);
+      if (activeTab === 'queue') ensureTitles(queueIds());
     }
     function close() {
       drawer.classList.remove('is-open');
@@ -1550,13 +1569,34 @@
     }
 
     const pendingTitles = new Set();
-    function ensureTitles(ids) {
-      if (typeof fetch !== 'function') return;
+    const META_RETRY_MS = 10 * 60 * 1000;
+    function queueIds() {
       const st = getState();
+      return Q.LANES.reduce((acc, lane) => acc.concat(Object.keys(st.queue[lane] || {})), []);
+    }
+    function ensureTitles(ids) {
+      if (typeof fetch !== 'function' || !ids.length) return;
+      const st = getState();
+      let cached = false;
+      for (const id of ids) {
+        const entry = Q.entryOf(st.queue, id);
+        if (!entry || Q.isTitleUsable(entry.title)) continue;
+        const meta = st.titleCache && st.titleCache[id];
+        if (!meta || !Q.isTitleUsable(meta.title)) continue;
+        entry.title = meta.title;
+        if (meta.chapters && !entry.chapters) entry.chapters = meta.chapters;
+        if (meta.updated && !entry.updated) entry.updated = meta.updated;
+        cached = true;
+      }
+      if (cached) setState(st);
+
+      const now = Date.now();
       const need = ids.filter(id => {
         if (pendingTitles.has(id)) return false;
-        const entry = Q.entryOf(st.queue, id);
-        return entry && !Q.isTitleUsable(entry.title);
+        const entry = Q.entryOf(getState().queue, id);
+        if (!entry || Q.isTitleUsable(entry.title)) return false;
+        const failAt = getState().metaFail && getState().metaFail[id];
+        return !(failAt && now - failAt < META_RETRY_MS);
       });
       need.slice(0, 8).forEach(id => {
         pendingTitles.add(id);
@@ -1564,16 +1604,31 @@
           .then(res => res.ok ? res.text() : '')
           .then(html => html ? Q.parseWorkPage(html) : null)
           .then(info => {
-            if (!info || !Q.isTitleUsable(info.title)) return;
             const cur = getState();
+            delete cur.metaFail[id];
+            if (!info || !Q.isTitleUsable(info.title)) {
+              cur.metaFail[id] = Date.now();
+              setState(cur);
+              return;
+            }
+            cur.titleCache[id] = {
+              title: info.title,
+              chapters: info.chapters || '',
+              updated: info.updated || ''
+            };
             const entry = Q.entryOf(cur.queue, id);
-            if (!entry) return;
-            entry.title = info.title;
-            if (info.chapters && !entry.chapters) entry.chapters = info.chapters;
-            if (info.updated && !entry.updated) entry.updated = info.updated;
+            if (entry) {
+              entry.title = info.title;
+              if (info.chapters && !entry.chapters) entry.chapters = info.chapters;
+              if (info.updated && !entry.updated) entry.updated = info.updated;
+            }
             setState(cur);
           })
-          .catch(() => {})
+          .catch(() => {
+            const cur = getState();
+            cur.metaFail[id] = Date.now();
+            setState(cur);
+          })
           .then(() => { pendingTitles.delete(id); });
       });
     }
@@ -1592,45 +1647,63 @@
       } else {
         curWrap.innerHTML = '';
       }
-      const allIds = [];
       Q.LANES.forEach(lane => {
         const entries = st.queue[lane] || {};
         const ids = Object.keys(entries).sort((a, b) => (entries[b].addedAt || 0) - (entries[a].addedAt || 0));
-        allIds.push.apply(allIds, ids);
         $('[data-lane-count="' + lane + '"]').textContent = String(ids.length);
         $('[data-lane-list="' + lane + '"]').innerHTML = ids.map(id => laneCardHtml(id, entries[id], lane)).join('');
       });
-      ensureTitles(allIds);
     }
 
-    async function runUpdateCheck(ids) {
-      if (checking) return;
+    let checkJob = null;
+    async function runUpdateCheck(ids, cancellable) {
+      if (checking) {
+        if (cancellable && checkJob) checkJob.cancelled = true;
+        return;
+      }
       checking = true;
+      const job = { cancelled: false, controller: null };
+      checkJob = job;
+      const btn = $('[data-check-all]');
+      const showProgress = ids.length > 1;
       let changed = 0;
       let errors = 0;
+      let done = 0;
       for (const id of ids) {
+        if (job.cancelled) break;
         const st = getState();
         const entry = Q.entryOf(st.queue, id);
         if (!entry) continue;
-        const res = await Q.checkUpdate(id, entry);
-        if (res.error) { errors++; continue; }
-        const cur = getState();
-        const curEntry = Q.entryOf(cur.queue, id);
-        if (!curEntry) continue;
-        curEntry.chapters = res.chapters;
-        curEntry.updated = res.updated;
-        curEntry.checkAt = res.checkAt;
-        curEntry.hasUpdate = res.changed;
-        if (res.changed) {
-          curEntry.prevChapters = res.prevChapters;
-          curEntry.prevUpdated = res.prevUpdated;
-          changed++;
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        job.controller = controller;
+        const res = await Q.checkUpdate(id, entry, controller && controller.signal);
+        done++;
+        if (job.cancelled) break;
+        if (res.error) { errors++; }
+        else {
+          const cur = getState();
+          const curEntry = Q.entryOf(cur.queue, id);
+          if (curEntry) {
+            curEntry.chapters = res.chapters;
+            curEntry.updated = res.updated;
+            curEntry.checkAt = res.checkAt;
+            curEntry.hasUpdate = res.changed;
+            if (res.changed) {
+              curEntry.prevChapters = res.prevChapters;
+              curEntry.prevUpdated = res.prevUpdated;
+              changed++;
+            }
+            setState(cur);
+          }
         }
-        setState(cur);
-        await new Promise(r => setTimeout(r, 200));
+        if (showProgress) btn.textContent = done + '/' + ids.length;
+        if (done < ids.length) await new Promise(r => setTimeout(r, 200));
       }
+      if (job.controller) { try { job.controller.abort(); } catch (e) {} }
       checking = false;
-      toast(errors ? '检查完成，' + changed + ' 部有更新，' + errors + ' 部失败' : '检查完成，' + changed + ' 部有更新');
+      checkJob = null;
+      btn.textContent = '检查追更';
+      if (!job.cancelled) toast(errors ? '检查完成，' + changed + ' 部有更新，' + errors + ' 部失败' : '检查完成，' + changed + ' 部有更新');
     }
 
     async function runDownload(id) {
@@ -1770,7 +1843,7 @@
       if (ev.target.closest('[data-check-all]')) {
         const ids = Object.keys(getState().queue.reading || {});
         if (!ids.length) { toast('正在读队列为空'); return; }
-        runUpdateCheck(ids.slice(0, 20));
+        runUpdateCheck(ids.slice(0, 20), true);
         return;
       }
       if (ev.target.closest('[data-sync-mfl]')) { syncAo3('marked_for_later', true); return; }
@@ -2206,6 +2279,7 @@
   const IL = window.AO3CRInlineList;
   const BLURB_SELECTOR = 'li.work.blurb, li.bookmark.blurb';
   const workCache = new WeakMap();
+  const filterCache = new WeakMap();
   let state = C.normalizeState(null);
   let sidebar = null;
   let inlineBar = null;
@@ -2302,7 +2376,7 @@
     li.appendChild(btn);
   }
 
-  function applyFilters() {
+  function applyFilters(force) {
     const s = state.settings;
     counts = { total: 0, rule: 0, read: 0, bookmarked: 0, hidden: 0, collapsed: 0 };
 
@@ -2320,14 +2394,17 @@
         else if (s.hideBookmarked && state.bookmarkedWorks[work.id]) reason = 'bookmarked';
       }
       const listHidden = !!(inlineBar && !inlineBar.matches(work));
+      const revealed = !!(reason && s.revealBlocked);
+      const collapsed = !!(reason && rule && rule.action === 'collapse' && !s.revealBlocked && !listHidden);
       if (reason) {
         counts[reason]++;
-        if (reason === 'rule' && rule && rule.action === 'collapse' && !s.revealBlocked && !listHidden) {
-          counts.collapsed++;
-        } else {
-          counts.hidden++;
-        }
+        if (collapsed) counts.collapsed++;
+        else counts.hidden++;
       }
+      const key = [s.enabled ? 1 : 0, reason, rule ? rule.id : '', listHidden ? 1 : 0, revealed ? 1 : 0, collapsed ? 1 : 0].join('|');
+      if (!force && filterCache.get(li) === key) return;
+      filterCache.set(li, key);
+
       const reasonText = reason === 'rule' ? '规则屏蔽' : reason === 'read' ? '已读' : reason === 'bookmarked' ? '已收藏' : '';
       li.setAttribute('data-ao3cr-reason', reasonText);
       li.setAttribute('data-ao3cr-id', work.id);
@@ -2340,20 +2417,16 @@
 
       if (listHidden) {
         li.style.display = 'none';
-        return;
-      }
-      if (reason && s.revealBlocked) {
+      } else if (revealed) {
         li.classList.add('ao3cr-revealed');
         li.style.display = '';
         ensureRevealButton(li, work);
-      } else if (reason && rule && rule.action === 'collapse') {
+      } else if (collapsed) {
         li.classList.add('ao3cr-collapsed');
         li.style.display = '';
         ensureCollapseBar(li, work, reason, rule);
-      } else if (reason) {
-        li.style.display = 'none';
       } else {
-        li.style.display = '';
+        li.style.display = reason ? 'none' : '';
       }
     });
 
@@ -2380,7 +2453,7 @@
 
     inlineBar = IL.create({
       getWork: getWork,
-      onQuery: applyFilters,
+      onQuery: () => applyFilters(true),
       onOrder: () => {}
     });
 
@@ -2442,16 +2515,15 @@
       }
     }
 
+    function hasBlurb(node) {
+      if (node.nodeType !== 1) return false;
+      if (node.matches && node.matches(BLURB_SELECTOR)) return true;
+      return !!(node.querySelector && node.querySelector(BLURB_SELECTOR));
+    }
     const observer = new MutationObserver(function (mutations) {
-      const relevant = mutations.some(m => {
-        const nodes = Array.from(m.addedNodes).concat(Array.from(m.removedNodes));
-        return nodes.some(n => {
-          if (n.nodeType !== 1) return false;
-          const cls = String(n.className || '');
-          const id = n.id || '';
-          return cls.indexOf('ao3cr-') === -1 && id.indexOf('ao3cr-') !== 0;
-        });
-      });
+      const relevant = mutations.some(m =>
+        Array.from(m.addedNodes).concat(Array.from(m.removedNodes)).some(hasBlurb)
+      );
       if (relevant) scheduleScan();
     });
     observer.observe(document.body, { childList: true, subtree: true });
